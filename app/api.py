@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import advisor, analysis, clublog, db, dxmon, exports
+from . import adif, advisor, analysis, clublog, db, dxmon, exports, logcheck
 from .categories import LABELS, MATRIX_CATEGORIES, MIXED, SAT, Profile
 from .marks import AWAITING, Mark, check_mark
 from .paper import PaperQSL, describe_entry, fills_in_profile, is_credited
@@ -62,7 +62,7 @@ class _Tags:
     """Pending marks and paper-card slots, looked up per entity."""
 
     def __init__(self, conn, credits, profile):
-        self.marks, self.cards = {}, {}
+        self.marks, self.cards, self.worked = {}, {}, {}
         for mid, m in db.active_marks(conn):
             self.marks.setdefault(m.dxcc, {})[m.category] = {"id": mid, "state": m.state,
                                                              "note": m.note}
@@ -70,9 +70,14 @@ class _Tags:
             for cat in fills_in_profile(c, credits, profile):
                 self.cards.setdefault(c.dxcc, {}).setdefault(cat, []).append(
                     {"id": cid, "state": c.state})
+        for wid, w in db.active_worked(conn):
+            for cat in logcheck.needed_fills(w.categories, w.dxcc, credits, profile):
+                self.worked.setdefault(w.dxcc, {}).setdefault(cat, []).append(
+                    {"id": wid, "call": w.call, "qso_date": w.qso_date})
 
     def of(self, dxcc):
-        return {"marks": self.marks.get(dxcc, {}), "cards": self.cards.get(dxcc, {})}
+        return {"marks": self.marks.get(dxcc, {}), "cards": self.cards.get(dxcc, {}),
+                "worked": self.worked.get(dxcc, {})}
 
 
 def _context(conn):
@@ -482,6 +487,114 @@ def patch_card(cid: int, body: CardPatch, conn=Depends(get_conn)):
 def delete_card(cid: int, conn=Depends(get_conn)):
     db.delete_card(conn, cid)
     return {"deleted": cid}
+
+
+# ---------- Log check: worked, not confirmed (D62) ----------
+
+MAX_LOG_FILES = 5
+
+
+def _logcheck_inputs(conn):
+    ctx = _context(conn)
+    if ctx is None:
+        raise HTTPException(409, "Import your LoTW matrix first; the Log check compares "
+                                 "your log against it.")
+    credits, snap, profile = ctx
+    if not snap["callsign"]:
+        raise HTTPException(409, "The current import has no callsign, so the Log check can't "
+                                 "tell your contacts from others. Re-import the matrix, "
+                                 "including its \"Name, Callsign\" title line.")
+    return credits, snap, profile
+
+
+@router.get("/api/logcheck")
+def logcheck_state(conn=Depends(get_conn)):
+    """What the page shows before an upload: the last log import date."""
+    return {"last_import": db.get_setting(conn, "last_log_import"),
+            "worked": len(db.active_worked(conn))}
+
+
+@router.post("/api/logcheck")
+def logcheck_run(request: Request, files: list[UploadFile] = File(...),
+                       conn=Depends(get_conn)):
+    """Read ADIF files and report what they could add. Nothing from the files
+    is stored; only the date of this log import is remembered."""
+    if not files or len(files) > MAX_LOG_FILES:
+        raise HTTPException(422, f"Choose 1 to {MAX_LOG_FILES} ADIF files.")
+    credits, snap, profile = _logcheck_inputs(conn)
+    results, names = [], []
+    for f in files:
+        data = f.file.read(adif.MAX_FILE + 1)   # a plain def: parsing runs off the event loop
+        try:
+            results.append(adif.read_adif(data))
+        except adif.ADIFError as e:
+            raise HTTPException(422, f"{f.filename or 'File'}: {e}")
+        names.append(f.filename or "file")
+    contacts = adif.merge(results)
+    report = logcheck.analyse(
+        contacts, account=snap["callsign"], credits=credits, profile=profile,
+        reference=ref(request), marks=[m for _, m in db.active_marks(conn)],
+        cards=[c for _, c in db.active_cards(conn)],
+        worked=[w for _, w in db.active_worked(conn)])
+    today = datetime.now(timezone.utc).date().isoformat()
+    db.set_setting(conn, "last_log_import", today)
+    report.update({"files": names, "records": sum(r.records for r in results),
+                   "duplicates": sum(r.records for r in results) - len(contacts),
+                   "partial": any(r.partial for r in results), "account": snap["callsign"],
+                   "last_import": today, "profile": _profile_json(profile)})
+    return report
+
+
+class WorkedItem(BaseModel):
+    dxcc: int
+    band: str | None = Field(None, max_length=10)
+    mode: str = Field(max_length=10)
+    call: str = Field(max_length=logcheck.CALL_MAX)
+    qso_date: str = Field(max_length=logcheck.DATE_LEN)
+    time_on: str = Field("", max_length=4)
+
+
+class WorkedBody(BaseModel):
+    contacts: list[WorkedItem] = Field(max_length=2000)
+
+
+def _worked_json(wid, w, credits, profile, reference):
+    return {"id": wid, **w.__dict__, "name": reference.name_of(w.dxcc),
+            "prefix": reference.prefix_of(w.dxcc),
+            "fills": logcheck.needed_fills(w.categories, w.dxcc, credits, profile)}
+
+
+@router.get("/api/worked")
+def list_worked(request: Request, conn=Depends(get_conn)):
+    credits, _ = db.current_credits(conn)
+    profile = db.get_profile(conn)
+    return {"worked": [_worked_json(i, w, credits or {}, profile, ref(request))
+                       for i, w in db.active_worked(conn)]}
+
+
+@router.post("/api/worked")
+def add_worked(request: Request, body: WorkedBody, conn=Depends(get_conn)):
+    """Add the contacts Dan ticked. All are checked first; one bad contact
+    adds nothing. A contact that would add no needed credit is refused."""
+    credits, _, profile = _logcheck_inputs(conn)
+    items = []
+    for i, c in enumerate(body.contacts, 1):
+        w = logcheck.Worked(c.dxcc, c.band, c.mode, c.call.strip().upper(), c.qso_date,
+                            c.time_on)
+        problem = logcheck.check_worked(w, ref(request))
+        if not problem and not logcheck.needed_fills(w.categories, w.dxcc, credits, profile):
+            problem = "it would add no needed credit"
+        if problem:
+            raise HTTPException(422, f"Contact {i} ({w.call or '?'}): {problem}")
+        items.append(w)
+    return {"added": db.add_worked(conn, items)}
+
+
+@router.delete("/api/worked/{wid}")
+def delete_worked(wid: int, conn=Depends(get_conn)):
+    if not db.delete_worked(conn, wid):
+        raise HTTPException(404, "No such WORKED contact.")
+    return {"deleted": wid}
 
 
 # ---------- Account Status cross-check ----------
@@ -953,7 +1066,7 @@ def entity_report(request: Request, dxcc: int, conn=Depends(get_conn)):
                                    "stale" if cache.get("needed_error") else "ok")
             dxm["needed"] = (None if needed is None else
                              [{"bands": x["bands"], "modes": x["modes"]} for x in needed
-                              if names.place(x["name"]) == e.dxcc])
+                              if names.place(x["name"], x.get("dxcc")) == e.dxcc])
     adv = _advisor_result(request, conn, ctx, None, None, False, whole=True)
     suggestion = None
     for i, x in enumerate(adv["entities"]):
@@ -976,6 +1089,9 @@ def entity_report(request: Request, dxcc: int, conn=Depends(get_conn)):
         "new": MIXED not in have,
         "credited": sorted(have),                 # for the mark menu
         "marks": tags["marks"], "cards_by_slot": tags["cards"],
+        "worked_by_slot": tags["worked"],
+        "worked": [_worked_json(wid, w, credits, profile, reference)
+                   for wid, w in db.active_worked(conn) if w.dxcc == e.dxcc],
         "summary": {"credited": counts["credited"], "total": len(rows),
                     "needed": counts["needed"] + counts["wont_submit"],
                     "awaiting": sum(1 for r in rows if r["mark"] and r["mark"]["state"] == AWAITING),

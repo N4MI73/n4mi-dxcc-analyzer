@@ -28,7 +28,7 @@ DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 # Page URL -> HTML file.
 PAGES = {"/": "entities.html", "/slots": "slots.html", "/matrix": "matrix.html",
-         "/advisor": "advisor.html", "/paper": "paper.html", "/import": "import.html",
+         "/advisor": "advisor.html", "/paper": "paper.html", "/log": "log.html", "/import": "import.html",
          "/settings": "settings.html", "/entity": "entity.html"}
 
 

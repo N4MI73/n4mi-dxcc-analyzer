@@ -66,6 +66,8 @@ function suggestionFor(cat) {
 
 function detail(r) {
   const extra = slotTags({ marks: report.marks, cards: report.cards_by_slot }, r.category);
+  const wk = slotTags({ worked: report.worked_by_slot }, r.category);
+  const withWk = (t) => [wk, t].filter(Boolean).join(' ');
   const note = r.mark && r.mark.note ? `"${esc(r.mark.note)}"` : '';
   switch (r.status) {
     case 'credited': return r.since ? `since the ${esc(day(r.since))} import` : 'credited';
@@ -74,8 +76,8 @@ function detail(r) {
       const sub = r.cards.some((c) => c.state === 'submitted');
       return `${sub ? 'Submitted' : 'In hand'} · see Paper cards`;
     }
-    case 'wont_submit': return [note, esc(suggestionFor(r.category))].filter(Boolean).join(' · ') || 'Still needed: this confirmation won\'t be submitted';
-    default: return esc(suggestionFor(r.category));
+    case 'wont_submit': return withWk([note, esc(suggestionFor(r.category))].filter(Boolean).join(' · ') || 'Still needed: this confirmation won\'t be submitted');
+    default: return withWk(esc(suggestionFor(r.category)));
   }
 }
 
@@ -145,6 +147,18 @@ function cardsPanel() {
     <p class="small" style="margin:10px 0 0"><a href="/paper#${report.dxcc}">Add a paper card</a></p></div>`;
 }
 
+function workedPanel() {
+  const w = report.worked || [];
+  if (!w.length) return '';
+  const rows = w.map((x) => `<tr><td class="mono">${esc(x.call)}</td><td class="mono small">${esc(x.qso_date)}</td>
+      <td class="small">${x.band ? esc(label(x.band)) + ' · ' : ''}${esc(label(x.mode))}</td>
+      <td><button type="button" class="linkbtn small" data-unwork="${x.id}">Remove</button></td></tr>
+      <tr class="sub"><td colspan="4" class="small muted">${x.fills.length ? `Fills ${x.fills.map(label).map(esc).join(', ')} if confirmed` : 'Nothing still needed'}</td></tr>`).join('');
+  return `<div class="panel"><div class="head"><h2>Worked contacts</h2><span class="small muted">${w.length}</span></div>
+    <table class="st"><tr><th>Call</th><th>Date</th><th>Band · mode</th><th></th></tr>${rows}</table>
+    <p class="small muted" style="margin:10px 0 0">From your log, not confirmed. Never a credit. <a href="/log">Log check</a></p></div>`;
+}
+
 function historyPanel() {
   const h = report.history;
   const items = h.map((x) => `<li><span class="mono">${esc(day(x.at))}</span>${x.gained.length ? esc(x.gained.map(label).join(', ')) : ''}${x.first ? ' <span class="muted">(first import)</span>' : ''}${x.earliest ? ' <span class="muted">(earliest import kept)</span>' : ''}${x.lost.length ? ` <span class="err">removed: ${esc(x.lost.map(label).join(', '))}</span>` : ''}</li>`).join('');
@@ -190,7 +204,7 @@ function render(mainOnly) {
         </table>
         <p class="small muted" style="margin:12px 0 0">"Since" is the first import that showed the credit, not the QSO date; LoTW's matrix has no QSO dates. Click a slot that isn't credited to mark it.</p>
       </section>
-      <div class="side">${namesPanel()}${dxPanel()}${cardsPanel()}${historyPanel()}</div>
+      <div class="side">${namesPanel()}${dxPanel()}${workedPanel()}${cardsPanel()}${historyPanel()}</div>
     </div>`;
   wire();
 }
@@ -209,6 +223,11 @@ function wire() {
   const mb = document.getElementById('markbtn');
   if (mb) mb.onclick = () => markMenu();
   document.querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => markMenu(b.dataset.mark)));
+  document.querySelectorAll('[data-unwork]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/worked/${b.dataset.unwork}`, { method: 'DELETE' }); keepHeader = true; load(); }
+    catch (err) { b.disabled = false; b.textContent = `Remove failed: ${err.message}`; }
+  }));
 }
 
 window.addEventListener('hashchange', () => { dxChecked = false; load(); });

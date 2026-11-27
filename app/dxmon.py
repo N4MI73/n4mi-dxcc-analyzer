@@ -230,7 +230,10 @@ def parse_needed(data):
     out, skipped = [], 0
     for raw in obj["entries"]:
         if isinstance(raw, dict) and _text(raw.get("entity"), 100):
+            dx = raw.get("dxcc")       # DX Monitor v1.2+ (2026-11-15); optional
             out.append({"name": _text(raw.get("entity"), 100),
+                        "dxcc": dx if isinstance(dx, int) and not isinstance(dx, bool)
+                        and 0 < dx < 1000 else None,
                         "bands": _split(raw.get("band")), "modes": _split(raw.get("mode"))})
         else:
             skipped += 1

@@ -18,6 +18,7 @@ In the app, this guide is the **Help** page. The **Help** link at the top of eve
 - [Entity search and report](#entity-search-and-report)
 - [Marking confirmations that aren't credited yet](#marking-confirmations-that-arent-credited-yet)
 - [Paper QSLs](#paper-qsls)
+- [Log check](#log-check)
 - [Suggestions for DX Monitor](#suggestions-for-dx-monitor)
 - [Settings](#settings)
   - [Checking against LoTW Account Status](#checking-against-lotw-account-status)
@@ -195,6 +196,28 @@ Track paper QSL cards you hold or have sent to ARRL, so they show up beside your
 
 Cards show the **CARD** tag in every view. They're never counted as credits and are left out of the LoTW Account Status check, because LoTW doesn't know about paper cards. A card clears itself when an import shows everything it covers credited.
 
+## Log check
+
+Find the QSLs worth chasing: contacts already in your log that would fill a still-needed slot if they were confirmed.
+
+1. Export your log as ADIF (.adi) from your logging program or QRZ.com. Your first check can cover the whole log; after that, start each export from the **Last log import** date shown on the page.
+2. On **Log check**, choose one or more files (up to 5, 25 MB each) and press **Check log**. If you upload two exports of the same log, duplicates are removed (same call, date, band and minute).
+3. Read the report:
+   - **Mark it** lists contacts your log says are confirmed in LoTW, on slots that aren't credited or marked yet. They're probably awaiting credit. **Mark awaiting** sets an Awaiting mark on every slot the contact fills.
+   - **Could fill a slot if confirmed** lists the rest, new entities first. The chips show what a confirmation would add; a grey chip is already covered by an awaiting mark, a paper card or a WORKED contact.
+   - **Couldn't place** lists contacts the app won't guess about: no DXCC number in the log, a deleted entity, or a mode it doesn't map (digital voice, for now).
+4. Tick the contacts worth chasing and press **Add selected as WORKED**. **Download CSV** saves the whole list.
+
+How contacts are counted:
+
+- **Your callsign only.** Contacts made under another call (for example an old callsign) are counted as skipped. The callsign comes from your matrix paste.
+- **Entities come from the log's DXCC number,** never from the callsign.
+- **Modes:** CW is CW; SSB, AM and FM are Phone; FT8, FT4, RTTY, PSK, JT65 and other data modes are Digital. A satellite contact counts toward Satellite only, and only if Satellite is in your profile.
+- One contact counts toward its band, its mode, and Mixed if the entity is new, wherever each is still needed in your profile.
+- **Not checked:** whether a contact was made before the entity became valid for DXCC (for example South Sudan before July 2011). This is rare; check the entity's start date before sending for a card.
+
+WORKED contacts show a **WORKED** tag on Missing Entities, Missing Band Slots and the entity report, where you can also remove one. WORKED is never a credit. It clears itself when an import shows everything the contact covers credited. Nothing else from the log is kept: the files are read and discarded, and only the date of the last log import is remembered.
+
 ## Suggestions for DX Monitor
 
 ![Suggestions: the top entities, then the band-slot filters and the top band slots, each with its HamAlert name and what to tick in DX Monitor.](images/suggestions.png)
@@ -350,4 +373,5 @@ For each suggestion you want to chase:
 | A DX Monitor Needed entry never gets a hit | Check its spelling against the HamAlert name in Suggestions, and that a matching HamAlert trigger exists |
 | Every page shows a "Problem" banner | The database or the data folder isn't readable; see the README's deployment section |
 | Which version am I running? | It's beside the app's name at the top of every page |
+| A logged contact isn't in the Log check | It was made under another callsign, it has no DXCC number in the log (see **Couldn't place**), its band or mode is outside your profile, or the slot is already credited |
 | How do I see everything about one entity? | Type its name, prefix or DXCC number in **Find an entity** at the top of any page |

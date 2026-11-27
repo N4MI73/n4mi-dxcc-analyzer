@@ -128,7 +128,11 @@ class Names:
     def __getitem__(self, dxcc):
         return self.by_dxcc[dxcc]
 
-    def place(self, name):
+    def place(self, name, dxcc=None):
+        """DXCC number for a Needed entry. DX Monitor v1.2 sends the number
+        itself; it is used when it names a current entity, else the name."""
+        if dxcc in self.by_dxcc:
+            return dxcc
         return self.by_key.get(_key(name))
 
 
@@ -165,7 +169,7 @@ def suggest(credits, reference, profile, *, covered, ranks, names, dx_tags=None,
     by_entry = {}
     unmatched = []
     for entry in needed or ():
-        d = names.place(entry["name"])
+        d = names.place(entry["name"], entry.get("dxcc"))
         if d is None:
             unmatched.append(entry["name"])
         else:

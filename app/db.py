@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 from .categories import DEFAULT_PROFILE, Profile
 from .marks import Mark
+from .logcheck import Worked, is_cleared
 from .paper import PaperQSL
 
 SCHEMA = """
@@ -66,6 +67,18 @@ CREATE TABLE IF NOT EXISTS paper_qsls (
     updated_at           TEXT NOT NULL,
     credited_at          TEXT,
     credited_by_snapshot INTEGER
+);
+CREATE TABLE IF NOT EXISTS worked_qsos (
+    id                   INTEGER PRIMARY KEY,
+    dxcc                 INTEGER NOT NULL,
+    band                 TEXT,           -- NULL for a Satellite contact
+    mode                 TEXT NOT NULL,  -- CW / PHONE / DIGITAL / SAT
+    call                 TEXT NOT NULL,
+    qso_date             TEXT NOT NULL,  -- YYYY-MM-DD
+    time_on              TEXT NOT NULL DEFAULT '',
+    created_at           TEXT NOT NULL,
+    cleared_at           TEXT,
+    cleared_by_snapshot  INTEGER
 );
 CREATE TABLE IF NOT EXISTS status_checks (
     id           INTEGER PRIMARY KEY,
@@ -201,6 +214,10 @@ def make_current(conn, sid, allowed, expect_current=_ANY):
                 conn.execute("UPDATE paper_qsls SET credited_at = ?, credited_by_snapshot = ? "
                              "WHERE id = ?", (ts, sid, cid))
                 credited += 1
+        for wid, w in active_worked(conn):
+            if is_cleared(w, credits):
+                conn.execute("UPDATE worked_qsos SET cleared_at = ?, cleared_by_snapshot = ? "
+                             "WHERE id = ?", (ts, sid, wid))
         conn.commit()
     except BaseException:
         conn.rollback()
@@ -229,7 +246,8 @@ def stored_dxccs(conn):
     """Every DXCC number the database refers to: credits, active marks, cards."""
     return {r[0] for r in conn.execute(
         "SELECT dxcc FROM snapshot_credits UNION SELECT dxcc FROM pending_marks "
-        "WHERE cleared_at IS NULL UNION SELECT dxcc FROM paper_qsls WHERE credited_at IS NULL")}
+        "WHERE cleared_at IS NULL UNION SELECT dxcc FROM paper_qsls WHERE credited_at IS NULL "
+        "UNION SELECT dxcc FROM worked_qsos WHERE cleared_at IS NULL")}
 
 
 def cleared_marks(conn, sid):
@@ -329,6 +347,45 @@ def update_card(conn, cid, state, note):
 def delete_card(conn, cid):
     conn.execute("DELETE FROM paper_qsls WHERE id = ?", (cid,))
     conn.commit()
+
+
+# ---------- WORKED contacts (Log check, D62) ----------
+
+def _worked(r):
+    return Worked(r["dxcc"], r["band"], r["mode"], r["call"], r["qso_date"], r["time_on"])
+
+
+def active_worked(conn):
+    return [(r["id"], _worked(r)) for r in
+            conn.execute("SELECT * FROM worked_qsos WHERE cleared_at IS NULL ORDER BY id")]
+
+
+def add_worked(conn, items):
+    """Add WORKED contacts in one transaction; ones already active are skipped.
+    Returns the number added."""
+    have = {w.key for _, w in active_worked(conn)}
+    ts, added = now(), 0
+    try:
+        for w in items:
+            if w.key in have:
+                continue
+            conn.execute("INSERT INTO worked_qsos (dxcc, band, mode, call, qso_date, time_on, "
+                         "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (w.dxcc, w.band, w.mode, w.call, w.qso_date, w.time_on, ts))
+            have.add(w.key)
+            added += 1
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return added
+
+
+def delete_worked(conn, wid):
+    n = conn.execute("DELETE FROM worked_qsos WHERE id = ? AND cleared_at IS NULL",
+                     (wid,)).rowcount
+    conn.commit()
+    return n
 
 
 # ---------- status checks and external data ----------

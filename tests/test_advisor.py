@@ -191,6 +191,20 @@ def test_in_dx_monitor_flags(reference, names):
     assert out["dxmon_needed_count"] == 6
 
 
+def test_needed_entries_match_by_dxcc_number_when_sent(reference, names):
+    # DX Monitor v1.2 sends each Needed entry's DXCC number: a misspelled name
+    # still matches by number; a bad or non-current number falls back to the name.
+    credits = _credits(reference, never=(232, 305))
+    raw = {"entries": [{"entity": "Somalia (typo)", "dxcc": 232, "band": "", "mode": ""},
+                       {"entity": "Bangladesh", "dxcc": 196, "band": "", "mode": ""},
+                       {"entity": "Nowhere", "dxcc": True, "band": "", "mode": ""}]}
+    needed, _ = dxmon.parse_needed(json.dumps(raw))
+    assert [x["dxcc"] for x in needed] == [232, 196, None]
+    out = run(reference, names, credits, needed=needed)
+    assert {x["dxcc"]: x["in_dx_monitor"] for x in out["entities"]} == {232: True, 305: True}
+    assert out["dxmon_unmatched"] == ["Nowhere"]
+
+
 def test_unknown_when_dx_monitor_list_is_missing(reference, names):
     out = run(reference, names, _credits(reference, never=(232,)), needed=None)
     assert out["entities"][0]["in_dx_monitor"] is None and out["dxmon_needed_count"] is None
@@ -200,7 +214,7 @@ def test_parse_needed():
     got = dxmon.parse_needed(json.dumps({"count": 3, "entries": [
         {"entity": " Belgium ", "band": "15m, 12M", "mode": "CW"},
         {"entity": "", "band": "20m"}, "junk"]}))
-    assert got == ([{"name": "Belgium", "bands": ["12m", "15m"], "modes": ["cw"]}], 2)
+    assert got == ([{"name": "Belgium", "dxcc": None, "bands": ["12m", "15m"], "modes": ["cw"]}], 2)
     assert dxmon.parse_needed(json.dumps({"count": 0, "entries": []})) == ([], 0)
     # A list of strings is fine; any other form is refused, never read as "any".
     assert dxmon.parse_needed(json.dumps({"entries": [{"entity": "X", "band": ["20m", "15M"]}]}))[0][0]["bands"] == ["15m", "20m"]

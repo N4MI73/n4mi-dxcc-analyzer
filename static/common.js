@@ -38,7 +38,7 @@ const postJSON = (path, data) => api(path, { method: 'POST', headers: { 'Content
 
 const PAGES = [
   ['/', 'Missing Entities'], ['/slots', 'Missing Band Slots'], ['/matrix', 'Full Matrix'],
-  ['/advisor', 'Suggestions'], ['/paper', 'Paper QSLs'], ['/import', 'Import'], ['/settings', 'Settings'],
+  ['/advisor', 'Suggestions'], ['/paper', 'Paper QSLs'], ['/log', 'Log check'], ['/import', 'Import'], ['/settings', 'Settings'],
   ['/help', 'Help'],
 ];
 
@@ -46,7 +46,7 @@ const PAGES = [
 // opens the guide there. tests/test_help.py checks every anchor exists.
 const HELP_SECTIONS = {
   '/': 'missing-entities', '/slots': 'missing-band-slots', '/matrix': 'full-matrix',
-  '/advisor': 'suggestions-for-dx-monitor', '/paper': 'paper-qsls',
+  '/advisor': 'suggestions-for-dx-monitor', '/paper': 'paper-qsls', '/log': 'log-check',
   '/import': 'getting-your-lotw-data-in-import', '/settings': 'settings',
   '/entity': 'entity-search-and-report',
 };
@@ -246,6 +246,11 @@ function slotTags(ent, cat) {
   if (cards.length) {
     const sub = cards.some((c) => c.state === 'submitted');
     out += `<span class="tag card" title="Paper QSL ${sub ? 'submitted' : 'in hand'}, not yet credited">${CARD_ICON}CARD</span>`;
+  }
+  const wk = (ent.worked || {})[cat] || [];
+  if (wk.length) {
+    const t = wk.map((w) => `${w.call} ${w.qso_date}`).join(', ');
+    out += `<span class="tag worked" title="In your log, not confirmed: ${esc(t)}">WORKED</span>`;
   }
   return out;
 }
