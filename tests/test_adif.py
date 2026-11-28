@@ -97,7 +97,8 @@ def test_partial_record_after_last_eor_is_noted():
     ("FT8", "", DIGITAL), ("FT4", "", DIGITAL), ("MFSK", "FT4", DIGITAL), ("RTTY", "", DIGITAL),
     ("JT65", "", DIGITAL), ("JT9", "", DIGITAL), ("PSK31", "", DIGITAL), ("PSK", "PSK63", DIGITAL),
     ("DIG", "", DIGITAL), ("VARA HF", "", DIGITAL), ("DYNAMIC", "VARA HF", DIGITAL),
-    ("DSTAR", "", adif.DV), ("DIGITALVOICE", "FREEDV", adif.DV),
+    ("DSTAR", "", PHONE), ("DIGITALVOICE", "FREEDV", PHONE), ("C4FM", "", PHONE),
+    ("SSTV", "", PHONE), ("FAX", "", adif.UNKNOWN), ("ATV", "", adif.UNKNOWN),
     ("WHATEVER", "", adif.UNKNOWN), ("", "", adif.UNKNOWN),
 ])
 def test_mode_categories(mode, sub, want):
@@ -162,11 +163,11 @@ def test_unplaced_contacts_are_listed_not_guessed(reference):
     rep = run(contacts(rec("K1AA", "20240101", "20M", "FT8", None),
                        rec("ZC6AA", "20240101", "20M", "FT8", DELETED),
                        rec("XX1AA", "20240101", "20M", "FT8", 9999),
-                       rec("A51AA", "20240101", "2M", "DSTAR", BHUTAN),
+                       rec("A51AA", "20240101", "20M", "FAX", BHUTAN),
                        rec("A51AB", "20240101", "20M", "OOK", BHUTAN)), {}, reference=reference)
     reasons = " | ".join(u["reason"] for u in rep["unplaced"])
-    for want in ("no DXCC number", "deleted entity", "isn't a known entity", "digital voice",
-                 "isn't recognised"):
+    for want in ("no DXCC number", "deleted entity", "isn't a known entity", "mode FAX",
+                 "mode OOK"):
         assert want in reasons
     assert rep["candidates"] == []
 
@@ -340,8 +341,8 @@ def test_dates_bands_and_modes_are_checked_strictly(reference):
     (c,) = contacts(rec("A51AA", "20261399", "20M", "FT8", BHUTAN))
     assert c.qso_date == ""
     rep = run(contacts(rec("A51AA", "20190302", "", "FT8", BHUTAN),
-                       rec("A51AB", "20190302", "20M", "SSTV", BHUTAN)), {}, reference=reference)
-    assert sorted(u["reason"] for u in rep["unplaced"]) == ["mode SSTV isn't recognised",
+                       rec("A51AB", "20190302", "20M", "FAX", BHUTAN)), {}, reference=reference)
+    assert sorted(u["reason"] for u in rep["unplaced"]) == ["mode FAX isn't recognised",
                                                             "no band in the log"]
     for bad in ("2026-99-99", "abcd-ef-gh"):
         w = logcheck.Worked(BHUTAN, "20M", DIGITAL, "A51AA", bad)

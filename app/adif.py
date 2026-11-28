@@ -35,12 +35,12 @@ _TAG_B = re.compile(rb"<([A-Za-z][A-Za-z0-9_]*)(?::(\d{1,9})(?::[A-Za-z])?)?>")
 
 # ---------- DXCC mode categories (rules confirmed by Dan, D62) ----------
 # CW -> CW; SSB, AM, FM -> Phone; RTTY, FT8, FT4 (MFSK), PSK, JT65 and other
-# data modes -> Digital. Digital voice stays unplaced until Dan decides.
-# Anything not listed is "unknown mode": listed, never guessed. Image modes
-# (SSTV, FAX, ATV) are deliberately not listed until Dan confirms where
-# ARRL counts them.
-_PHONE = {"SSB", "USB", "LSB", "AM", "FM", "PHONE"}
+# data modes -> Digital. Digital voice and SSTV -> Phone (D63, 2026-11-28:
+# ARRL DXCC Rule 1d says digital voice counts for Phone; ARRL's DXCC manager
+# ruled SSTV counts as Phone, as reported by Club Log). Anything not listed,
+# including FAX and ATV, is "unknown mode": listed, never guessed.
 _DIGITAL_VOICE = {"DIGITALVOICE", "DSTAR", "C4FM", "DMR", "FREEDV", "M17", "DV"}
+_PHONE = {"SSB", "USB", "LSB", "AM", "FM", "PHONE", "SSTV"} | _DIGITAL_VOICE
 _DIGITAL = {
     "FT8", "FT4", "MFSK", "RTTY", "PSK", "PSK31", "PSK63", "PSK125", "QPSK31", "QPSK63",
     "JT65", "JT9", "JT4", "JT6M", "JT44", "Q65", "MSK144", "FSK441", "ISCAT", "JTMS",
@@ -49,16 +49,15 @@ _DIGITAL = {
     "VARA", "ARDOP", "DIG", "DATA", "DIGI", "FSK", "AFSK",
     "ASCI", "BPSK", "CHIP", "PAX", "PSKFEC", "TOR", "V4", "WINMOR",
 }
-DV, UNKNOWN = "DV", "UNKNOWN"
+UNKNOWN = "UNKNOWN"
 
 
 def mode_category(mode, submode=""):
-    """DXCC mode category for an ADIF MODE/SUBMODE: CW, PHONE, DIGITAL,
-    DV (digital voice, not yet decided) or UNKNOWN."""
+    """DXCC mode category for an ADIF MODE/SUBMODE: CW, PHONE, DIGITAL or
+    UNKNOWN."""
     m, s = (mode or "").strip().upper(), (submode or "").strip().upper()
-    for v in (m, s):
-        if v in _DIGITAL_VOICE:
-            return DV
+    if m in _DIGITAL_VOICE or s in _DIGITAL_VOICE:
+        return PHONE
     if m == "CW":
         return CW
     if m in _PHONE:
@@ -88,7 +87,7 @@ class Contact:
     time_on: str            # HHMM, or ''
     band: str               # normalised, e.g. '20M'
     mode: str               # as logged, e.g. 'MFSK/FT4'
-    category: str           # CW / PHONE / DIGITAL / SAT / DV / UNKNOWN
+    category: str           # CW / PHONE / DIGITAL / SAT / UNKNOWN
     dxcc: int | None
     station: str            # STATION_CALLSIGN, else OPERATOR, else ''
     lotw: bool              # the log says LoTW-confirmed (LOTW_QSL_RCVD Y)

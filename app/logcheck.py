@@ -33,7 +33,7 @@ Rules:
 from dataclasses import dataclass
 from datetime import date
 
-from .adif import DV, UNKNOWN
+from .adif import UNKNOWN
 from .categories import BANDS, LABELS, MIXED, PROFILE_MODES, SAT
 from .marks import AWAITING
 
@@ -145,8 +145,6 @@ def analyse(contacts, *, account, credits, profile, reference, marks, cards, wor
             reason = f"DXCC {c.dxcc} isn't a known entity"
         elif ent.deleted:
             reason = f"{ent.lotw_name} is a deleted entity"
-        elif c.category == DV:
-            reason = f"{c.mode} is digital voice, not yet mapped to a DXCC mode"
         elif c.category == UNKNOWN:
             reason = f"mode {c.mode or '(blank)'} isn't recognised"
         elif not c.call or not c.qso_date:

@@ -14,7 +14,7 @@ It runs LAN-only on a home NAS (FastAPI + SQLite + vanilla HTML/CSS/JS in Docker
 
 ## Status
 
-**v1.0 released 2026-10-13; current release v1.5.0.** Deployed on the UGreen NAS (Docker, Portainer, port 8086). Since v1.0: DXpedition tags from DX Monitor, the Suggestions page for DX Monitor's Needed list, the user guide, the security review fixes, the in-app Help page, entity search with a full report for each entity, and the Log check, which finds contacts in your log that would fill a needed slot if confirmed. The version running is shown beside the app's name on every page. What's in the repository:
+**v1.0 released 2026-10-13; current release v1.5.1.** Deployed on the UGreen NAS (Docker, Portainer, port 8086). Since v1.0: DXpedition tags from DX Monitor, the Suggestions page for DX Monitor's Needed list, the user guide, the security review fixes, the in-app Help page, entity search with a full report for each entity, and the Log check, which finds contacts in your log that would fill a needed slot if confirmed. The version running is shown beside the app's name on every page. What's in the repository:
 
 | File | What it does |
 |---|---|
@@ -41,6 +41,7 @@ It runs LAN-only on a home NAS (FastAPI + SQLite + vanilla HTML/CSS/JS in Docker
 | `app/data/dxcc_entities.csv` | The 402 DXCC entities (340 current), with continent and CQ zone |
 | `tools/build_reference.py` | Development only: rebuilds that table from the verified list and AD1C's `cty.csv` |
 | `tools/make_guide_diagrams.py` | Development only: draws the guide's two copy-selection diagrams |
+| `tools/make_guide_screenshots.py` | Development only: retakes the guide's screenshots from the app on made-up data (N0CALL) |
 
 ## Key rules
 

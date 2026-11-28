@@ -205,14 +205,16 @@ Find the QSLs worth chasing: contacts already in your log that would fill a stil
 3. Read the report:
    - **Mark it** lists contacts your log says are confirmed in LoTW, on slots that aren't credited or marked yet. They're probably awaiting credit. **Mark awaiting** sets an Awaiting mark on every slot the contact fills.
    - **Could fill a slot if confirmed** lists the rest, new entities first. The chips show what a confirmation would add; a grey chip is already covered by an awaiting mark, a paper card or a WORKED contact.
-   - **Couldn't place** lists contacts the app won't guess about: no DXCC number in the log, a deleted entity, or a mode it doesn't map (digital voice, for now).
+   - **Couldn't place** lists contacts the app won't guess about: no DXCC number in the log, a deleted entity, or a mode it doesn't map (FAX and ATV, for example).
 4. Tick the contacts worth chasing and press **Add selected as WORKED**. **Download CSV** saves the whole list.
+
+![The Log check after an upload: the counts, the Mark it list, and the contacts that could fill a slot, new entities first.](images/log_check.png)
 
 How contacts are counted:
 
 - **Your callsign only.** Contacts made under another call (for example an old callsign) are counted as skipped. The callsign comes from your matrix paste.
 - **Entities come from the log's DXCC number,** never from the callsign.
-- **Modes:** CW is CW; SSB, AM and FM are Phone; FT8, FT4, RTTY, PSK, JT65 and other data modes are Digital. A satellite contact counts toward Satellite only, and only if Satellite is in your profile.
+- **Modes:** CW is CW; SSB, AM, FM, SSTV and digital voice (D-STAR, C4FM, FreeDV) are Phone; FT8, FT4, RTTY, PSK, JT65 and other data modes are Digital. ARRL's DXCC rules count digital voice as Phone, and ARRL's DXCC manager has ruled the same for SSTV. A satellite contact counts toward Satellite only, and only if Satellite is in your profile.
 - One contact counts toward its band, its mode, and Mixed if the entity is new, wherever each is still needed in your profile.
 - **Not checked:** whether a contact was made before the entity became valid for DXCC (for example South Sudan before July 2011). This is rare; check the entity's start date before sending for a card.
 
