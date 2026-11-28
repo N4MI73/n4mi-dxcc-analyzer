@@ -185,6 +185,11 @@ def seed(c):
     pick = [r for r in rep["candidates"] if r["open"]][:3]
     c.post("/api/worked", json={"contacts": [
         {k: r[k] for k in ("dxcc", "band", "mode", "call", "qso_date", "time_on")} for r in pick]})
+    # Most awards marked held; 160 m, 6 m and the Challenge left unticked to
+    # show the "earned, not claimed" state.
+    c.put("/api/settings/held", json={"held": ["MIXED", "CW", "PHONE", "DIGITAL", "80M", "40M",
+                                               "30M", "20M", "17M", "15M", "12M", "10M",
+                                               "5BDXCC"]}).raise_for_status()
     return second, pick[0]["dxcc"]
 
 
@@ -210,6 +215,7 @@ def shots(cred, entity):
         snap("/matrix", "full_matrix.png", 900)
         snap("/advisor", "suggestions.png", 2100, wait=1500)
         snap("/paper", "paper_qsls.png", 884)
+        snap("/submission", "submission.png", 1500, wait=1200)
         snap("/settings", "settings.png", 1768, wait=1500)
 
         def imp(p):

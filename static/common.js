@@ -38,7 +38,7 @@ const postJSON = (path, data) => api(path, { method: 'POST', headers: { 'Content
 
 const PAGES = [
   ['/', 'Missing Entities'], ['/slots', 'Missing Band Slots'], ['/matrix', 'Full Matrix'],
-  ['/advisor', 'Suggestions'], ['/paper', 'Paper QSLs'], ['/log', 'Log check'], ['/import', 'Import'], ['/settings', 'Settings'],
+  ['/advisor', 'Suggestions'], ['/paper', 'Paper QSLs'], ['/log', 'Log check'], ['/submission', 'Submission'], ['/import', 'Import'], ['/settings', 'Settings'],
   ['/help', 'Help'],
 ];
 
@@ -46,7 +46,7 @@ const PAGES = [
 // opens the guide there. tests/test_help.py checks every anchor exists.
 const HELP_SECTIONS = {
   '/': 'missing-entities', '/slots': 'missing-band-slots', '/matrix': 'full-matrix',
-  '/advisor': 'suggestions-for-dx-monitor', '/paper': 'paper-qsls', '/log': 'log-check',
+  '/advisor': 'suggestions-for-dx-monitor', '/paper': 'paper-qsls', '/log': 'log-check', '/submission': 'submission-advisor',
   '/import': 'getting-your-lotw-data-in-import', '/settings': 'settings',
   '/entity': 'entity-search-and-report',
 };

@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import advisor, clublog, db, dxmon, guide
+from . import advisor, clublog, db, dxmon, guide, submission
 from .api import router
 from .reference import load_reference
 
@@ -28,7 +28,7 @@ DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 # Page URL -> HTML file.
 PAGES = {"/": "entities.html", "/slots": "slots.html", "/matrix": "matrix.html",
-         "/advisor": "advisor.html", "/paper": "paper.html", "/log": "log.html", "/import": "import.html",
+         "/advisor": "advisor.html", "/paper": "paper.html", "/log": "log.html", "/submission": "submission.html", "/import": "import.html",
          "/settings": "settings.html", "/entity": "entity.html"}
 
 
@@ -64,6 +64,8 @@ def create_app(db_path=None, reference=None, clublog_fetch=None, dxmon_fetch=Non
     # a bad row or a duplicate name stops start-up for the same reason.
     app.state.hamalert_names = advisor.Names(app.state.reference,
                                              advisor.load_overrides(app.state.reference))
+    # ARRL sticker levels for the Submission advisor (D64); a bad row stops start-up.
+    app.state.award_levels = submission.load_levels()
     if db_path is None:
         env_dir = os.environ.get("DATA_DIR")
         data_dir = Path(env_dir or DEFAULT_DATA_DIR)

@@ -1,0 +1,9 @@
+group,from,to,step,note
+standard,100,250,50,"Mixed, Phone, CW, Digital and 40-10 m: every 50 from 100 to 250 (ARRL DXCC endorsements, checked 2026-11-28)"
+standard,250,300,25,every 25 from 250 to 300
+standard,300,400,5,every 5 above 300 (capped at the number of current entities)
+lowband,100,100,0,"160 m, 80 m, 6 m, 2 m and Satellite: the award at 100"
+lowband,125,200,25,every 25 from 125
+lowband,200,250,10,every 10 above 200
+lowband,250,300,5,every 5 between 250 and 300; ARRL's rule above 300 is unclear
+challenge,1000,10000,500,"DXCC Challenge: 1,000 band points 160-6 m, then every 500 (ARRL DXCC award information, checked 2026-11-28)"

@@ -19,6 +19,7 @@ In the app, this guide is the **Help** page. The **Help** link at the top of eve
 - [Marking confirmations that aren't credited yet](#marking-confirmations-that-arent-credited-yet)
 - [Paper QSLs](#paper-qsls)
 - [Log check](#log-check)
+- [Submission advisor](#submission-advisor)
 - [Suggestions for DX Monitor](#suggestions-for-dx-monitor)
 - [Settings](#settings)
   - [Checking against LoTW Account Status](#checking-against-lotw-account-status)
@@ -219,6 +220,23 @@ How contacts are counted:
 - **Not checked:** whether a contact was made before the entity became valid for DXCC (for example South Sudan before July 2011). This is rare; check the entity's start date before sending for a card.
 
 WORKED contacts show a **WORKED** tag on Missing Entities, Missing Band Slots and the entity report, where you can also remove one. WORKED is never a credit. It clears itself when an import shows everything the contact covers credited. Nothing else from the log is kept: the files are read and discarded, and only the date of the last log import is remembered.
+
+## Submission advisor
+
+Answers one question: **would submitting your pending confirmations now earn a new award or endorsement?** Many DXers apply only when it would, and then submit everything at once.
+
+- **The banner at the top** gives the answer. Green lists each award that would reach a new level; amber says "Not yet" and names the closest awards.
+- **Awards and endorsements** has one row per award in your profile (Mixed, CW, Phone, Digital and each band) plus the DXCC Challenge. It shows what's credited, what's pending, the total if you submit, the next level and how far away it is. Amber means within 10.
+- **5-Band DXCC** shows the five base bands (100 each on 80, 40, 20, 15 and 10 m) and the endorsement bands.
+- **Honor Roll** shows how far Mixed, CW, Phone and Digital are from Honor Roll (the top 10 of the current entities, 331 of 340) and #1 Honor Roll (all of them).
+
+![The Submission advisor: the verdict banner, the counts, and one row per award with what's pending and the next level.](images/submission.png)
+
+What counts as pending: **awaiting marks** and **paper cards**, whether in hand or already submitted, each slot counted once. Won't-submit marks and Log check WORKED contacts are left out. Pending is never counted as credit; the page only shows "if submitted".
+
+The levels follow ARRL's rules: Mixed, Phone, CW, Digital and 40–10 m stickers every 50 from 100 to 250, every 25 to 300, then every 5; 160, 80 and 6 m (and 2 m and Satellite) every 25 from 125, every 10 above 200, every 5 from 250 to 300. ARRL's rule for those bands above 300 is unclear, so the page shows "?" there. The next level shown is the first one above your credited count, so it reflects stickers you've earned whether or not you've applied for them.
+
+**Held:** tick **Held** beside an award you've actually been issued. It shows a green **HELD** tag. An award you qualify for but haven't ticked shows **EARNED · NOT CLAIMED**, a reminder that you could apply for it. Held never changes a count.
 
 ## Suggestions for DX Monitor
 

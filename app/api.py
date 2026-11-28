@@ -14,8 +14,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import adif, advisor, analysis, clublog, db, dxmon, exports, logcheck
-from .categories import LABELS, MATRIX_CATEGORIES, MIXED, SAT, Profile
+from . import adif, advisor, analysis, clublog, db, dxmon, exports, logcheck, submission
+from .categories import LABELS, MATRIX_CATEGORIES, MIXED, SAT, TRACKED, Profile
 from .marks import AWAITING, Mark, check_mark
 from .paper import PaperQSL, describe_entry, fills_in_profile, is_credited
 from .parser import UploadError, parse_text, parse_upload
@@ -595,6 +595,43 @@ def delete_worked(wid: int, conn=Depends(get_conn)):
     if not db.delete_worked(conn, wid):
         raise HTTPException(404, "No such WORKED contact.")
     return {"deleted": wid}
+
+
+# ---------- Submission advisor (D24, D64) ----------
+
+HELD_IDS = (list(TRACKED) + [SAT, "CHALLENGE", "5BDXCC"] +
+            [f"HR_{m}" for m in submission.HONOR_ROLL_MODES])
+
+
+@router.get("/api/submission")
+def submission_view(request: Request, conn=Depends(get_conn)):
+    """Would submitting the pending confirmations earn a new level? Read-only."""
+    ctx = _context(conn)
+    if ctx is None:
+        return {"no_data": True}
+    credits, snap, profile = ctx
+    out = submission.advise(
+        credits=credits, profile=profile, reference=ref(request),
+        marks=[m for _, m in db.active_marks(conn)], cards=[c for _, c in db.active_cards(conn)],
+        held=db.get_setting(conn, "held_awards", []), levels=request.app.state.award_levels)
+    out.update({"snapshot": _snapshot_json(snap), "profile": _profile_json(profile),
+                "held": db.get_setting(conn, "held_awards", [])})
+    return out
+
+
+class HeldBody(BaseModel):
+    held: list[str] = Field(max_length=len(HELD_IDS))
+
+
+@router.put("/api/settings/held")
+def put_held(body: HeldBody, conn=Depends(get_conn)):
+    """The awards the user says they hold (HELD tags). Never changes a count."""
+    bad = [x for x in body.held if x not in HELD_IDS]
+    if bad:
+        raise HTTPException(422, f"Unknown award: {bad[0][:20]}")
+    held = [x for x in HELD_IDS if x in set(body.held)]
+    db.set_setting(conn, "held_awards", held)
+    return {"held": held}
 
 
 # ---------- Account Status cross-check ----------
