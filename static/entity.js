@@ -64,13 +64,21 @@ function suggestionFor(cat) {
   return '';
 }
 
+// From the DXCC QSLs file (DXA-021). Plain dates: shown as given, never time-zone shifted.
+function creditText(c) {
+  const band = c.band ? (LABELS_BAND[c.band] || c.band.toLowerCase()) : '';
+  const qso = [c.qso_date && `on ${esc(c.qso_date)}`, [band, c.modegroup].filter(Boolean).map(esc).join(' ')].filter(Boolean).join(', ');
+  return `${c.granted ? `granted ${esc(c.granted)}` : 'credited'}${c.call ? ` · ${esc(c.call)}${qso ? ' ' + qso : ''}` : ''}`;
+}
+const LABELS_BAND = { '160M': '160 m', '80M': '80 m', '60M': '60 m', '40M': '40 m', '30M': '30 m', '20M': '20 m', '17M': '17 m', '15M': '15 m', '12M': '12 m', '10M': '10 m', '6M': '6 m', '2M': '2 m', '70CM': '70 cm' };
+
 function detail(r) {
   const extra = slotTags({ marks: report.marks, cards: report.cards_by_slot }, r.category);
   const wk = slotTags({ worked: report.worked_by_slot }, r.category);
   const withWk = (t) => [wk, t].filter(Boolean).join(' ');
   const note = r.mark && r.mark.note ? `"${esc(r.mark.note)}"` : '';
   switch (r.status) {
-    case 'credited': return r.since ? `since the ${esc(day(r.since))} import` : 'credited';
+    case 'credited': return r.credit ? creditText(r.credit) : r.since ? `since the ${esc(day(r.since))} import` : 'credited';
     case 'awaiting': return (note || 'Confirmed in LoTW, not yet credited') + (r.cards.length ? ` ${extra}` : '');
     case 'card': {
       const sub = r.cards.some((c) => c.state === 'submitted');
@@ -183,7 +191,7 @@ function render(mainOnly) {
   const s = r.summary;
   const modes = r.slots.filter((x) => MODE_CATS.includes(x.category));
   const bands = r.slots.filter((x) => !MODE_CATS.includes(x.category));
-  const outside = r.outside.map((x) => `<tr class="quiet"><td class="mono">${esc(x.label)}</td><td>${x.credited ? 'Credited' : 'Not credited'}</td><td class="muted">${x.credited && x.since ? `since the ${esc(day(x.since))} import · ` : ''}not in your profile</td></tr>`).join('');
+  const outside = r.outside.map((x) => `<tr class="quiet"><td class="mono">${esc(x.label)}</td><td>${x.credited ? 'Credited' : 'Not credited'}</td><td class="muted">${x.credited && x.credit ? `${creditText(x.credit)} · ` : x.credited && x.since ? `since the ${esc(day(x.since))} import · ` : ''}not in your profile</td></tr>`).join('');
   main.innerHTML = `
     <section class="stats" aria-label="Summary">
       <div class="panel stat"><div class="k">CREDITED</div><div class="v">${s.credited}<small> / ${s.total}</small></div></div>
@@ -202,7 +210,7 @@ function render(mainOnly) {
           <tr class="grp"><td colspan="3">BANDS</td></tr>${bands.map(statusRow).join('')}
           ${outside ? `<tr class="grp"><td colspan="3">OUTSIDE YOUR PROFILE</td></tr>${outside}` : ''}
         </table>
-        <p class="small muted" style="margin:12px 0 0">"Since" is the first import that showed the credit, not the QSO date; LoTW's matrix has no QSO dates. Click a slot that isn't credited to mark it.</p>
+        <p class="small muted" style="margin:12px 0 0">${r.dxcc_qsls ? `Grant dates and contacts come from the DXCC QSLs file uploaded ${esc(day(r.dxcc_qsls.uploaded_at))}; a credit newer than that file shows the import it first appeared in.` : '"Since" is the first import that showed the credit, not the QSO date; LoTW\'s matrix has no QSO dates. Upload LoTW\'s DXCC QSLs file on the Import page to see grant dates and contacts.'} Click a slot that isn't credited to mark it.</p>
       </section>
       <div class="side">${namesPanel()}${dxPanel()}${workedPanel()}${cardsPanel()}${historyPanel()}</div>
     </div>`;

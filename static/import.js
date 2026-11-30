@@ -3,7 +3,7 @@
 'use strict';
 
 const ORDER = ['MIXED', 'CW', 'PHONE', 'DIGITAL', 'SAT', '160M', '80M', '40M', '30M', '20M', '17M', '15M', '12M', '10M', '6M', '2M'];
-const state = { preview: null, current: null, history: [], confirmed: false, deleting: null };
+const state = { preview: null, current: null, history: [], confirmed: false, deleting: null, qsls: null, qslMsg: '' };
 
 const ICON = {
   ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5fd39a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
@@ -30,6 +30,66 @@ function inputForm() {
       <span id="busy" class="muted" role="status"></span>
     </div>
   </section>`;
+}
+
+// ---------- LoTW DXCC QSLs file (DXA-021 stage 1): optional, never changes credits ----------
+
+function qslCheck(c) {
+  if (!c) return '<div class="muted small">Import your matrix to compare it with this file.</div>';
+  const rows = c.counts.map((x) => `<tr><td>${esc(label(x.category))}</td><td>${esc(x.matrix)}</td><td>${esc(x.file)}</td>
+    <td class="${x.file === x.matrix ? 'off' : 'down'}">${x.file === x.matrix ? '✓' : esc((x.file > x.matrix ? '+' : '') + (x.file - x.matrix))}</td></tr>`).join('');
+  const info = c.info.map((x) => `${esc(x.category === '70CM' ? '70 cm' : label(x.category))} ${esc(x.file)}`).join(' · ');
+  // One line per entity: which slots only the matrix has, and which only the file has.
+  const byEnt = new Map();
+  c.differences.forEach((d) => {
+    if (!byEnt.has(d.dxcc)) byEnt.set(d.dxcc, { name: d.name, m: [], f: [] });
+    byEnt.get(d.dxcc)[d.matrix ? 'm' : 'f'].push(esc(label(d.category)) + (!d.matrix && d.file !== 'listed' ? ` (granted ${esc(d.file)})` : ''));
+  });
+  const ents = [...byEnt.entries()];
+  const diffs = ents.slice(0, 40).map(([dx, x]) => `<li><a href="/entity#${esc(dx)}">${esc(x.name)}</a> —
+    ${[x.m.length && `in the matrix only: ${x.m.join(', ')}`, x.f.length && `in the file only: ${x.f.join(', ')}`].filter(Boolean).join('; ')}</li>`).join('');
+  const more = ents.length > 40 ? `<li class="muted">…and ${ents.length - 40} more entities</li>` : '';
+  return `${c.matches
+    ? `<div class="notice ok" role="status">${ICON.ok}<div><div class="t">The file agrees with your matrix</div><div>Every category has the same credits.</div></div></div>`
+    : `<div class="notice held" role="status">${ICON.held}<div style="display:flex;flex-direction:column;gap:8px"><div class="t">${c.differences.length} slot${c.differences.length === 1 ? '' : 's'} differ</div>
+       <div class="muted">Usually one of the two is older: download the file and copy the matrix on the same day. The matrix stays the authority.</div>
+       <ul>${diffs}${more}</ul></div></div>`}
+    <details><summary class="small">Counts by category</summary>
+      <table class="tot"><thead><tr><th>Category</th><th>Matrix</th><th>File</th><th></th></tr></thead><tbody>${rows}</tbody></table></details>
+    ${info ? `<div class="small muted">Also in the file, not in the matrix: ${info}.</div>` : ''}`;
+}
+
+function qslPanel() {
+  const q = state.qsls;
+  const have = q && q.file;
+  return `<section class="panel" aria-labelledby="qsl-h" style="display:flex;flex-direction:column;gap:14px;padding:24px">
+    <div class="head"><h2 id="qsl-h">DXCC QSLs file <span class="muted small">optional</span></h2>
+      ${have ? `<span class="small muted">uploaded ${esc(when(q.file.uploaded_at))} · ${esc(q.file.credits)} credits</span>` : ''}</div>
+    <p class="small muted" style="margin:0">Adds when each credit was granted, and the contact that earned it, to the entity reports, and checks your matrix against it. It never changes a credit or a count.</p>
+    <ol class="steps">
+      <li>In LoTW, open <strong>Awards › DXCC</strong> (your DXCC Account page).</li>
+      <li>In the left menu, click <strong>DXCC QSL Download</strong> and save the file.</li>
+      <li>Upload it here. Each upload replaces the last one.</li>
+    </ol>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+      <label class="btn" for="qslup" style="gap:10px">${have ? 'Upload a newer file' : 'Upload the file'} <span class="muted small">.adi</span></label>
+      <input id="qslup" type="file" accept=".adi,.adif,.txt" style="position:absolute;width:1px;height:1px;opacity:0">
+      <span id="qslbusy" class="muted" role="status">${state.qslMsg}</span>
+    </div>
+    ${have ? qslCheck(q.check) : ''}
+  </section>`;
+}
+
+async function uploadQsls(file) {
+  const f = new FormData(); f.append('file', file);
+  document.getElementById('qslbusy').textContent = 'Checking…';
+  try {
+    state.qsls = await api('/api/dxccqsls', { method: 'POST', body: f });
+    state.qslMsg = '<span class="up small">Saved.</span>';
+  } catch (err) {
+    state.qslMsg = `<span class="err">${esc(err.message)}</span>`;
+  }
+  rerender();
 }
 
 function notice(p) {
@@ -145,7 +205,7 @@ function render(mainHtml) {
   wire();
 }
 
-function showInput() { state.preview = null; state.confirmed = false; render(inputForm()); }
+function showInput() { state.preview = null; state.confirmed = false; state.qslMsg = ''; render(inputForm() + qslPanel()); }
 
 async function runPreview(form) {
   const busy = document.getElementById('busy');
@@ -169,6 +229,7 @@ async function save() {
     const r = await postJSON(`/api/import/${p.id}/save`, { save_anyway: p.status === 'held' && state.confirmed });
     state.preview = null;            // saved: nothing left to discard
     await loadHistory();
+    try { state.qsls = await api('/api/dxccqsls'); } catch (e) { /* the panel keeps its last view */ }
     render(savedView(r, p));
   } catch (err) {
     busy.innerHTML = `<span class="err">${esc(err.message)}</span>`;
@@ -188,6 +249,7 @@ function wire() {
   };
   if ($('confirm')) $('confirm').onchange = (e) => { state.confirmed = e.target.checked; $('save').disabled = !state.confirmed; };
   if ($('save')) $('save').onclick = save;
+  if ($('qslup')) $('qslup').onchange = (e) => { const file = e.target.files[0]; if (file) uploadQsls(file); };
   if ($('back')) $('back').onclick = async () => {
     if (state.preview && state.preview.id) {
       try { await postJSON(`/api/import/${state.preview.id}/discard`); } catch (e) { /* already gone */ }
@@ -214,7 +276,7 @@ function wire() {
 function rerender() {
   const box = document.getElementById('paste-box');
   const text = box ? box.value : null;
-  state.preview ? render(previewView(state.preview)) : render(inputForm());
+  state.preview ? render(previewView(state.preview)) : render(inputForm() + qslPanel());
   if (text !== null && document.getElementById('paste-box')) document.getElementById('paste-box').value = text;
 }
 
@@ -226,13 +288,15 @@ async function loadHistory() {
 
 async function load() {
   try {
-    const [, prof] = await Promise.all([loadHistory(), api('/api/settings/profile')]);
+    const [, prof, qsls] = await Promise.all([loadHistory(), api('/api/settings/profile'), api('/api/dxccqsls')]);
+    state.qsls = qsls;
     renderChrome({
       title: 'Import the Award Credit Matrix',
       subtitle: (state.current ? `Current data: matrix imported ${esc(when(state.current.saved_at))}` : 'No data yet')
         + ` · ${esc(profileText(prof))}`,
     });
     showInput();
+    if (location.hash === '#qsl-h') document.getElementById('qsl-h').scrollIntoView();
   } catch (err) {
     renderChrome({ title: 'Import the Award Credit Matrix' });
     showError('main', err);

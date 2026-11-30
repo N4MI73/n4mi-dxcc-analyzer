@@ -182,8 +182,10 @@ def _contact(r):
     )
 
 
-def read_adif(data: bytes) -> ReadResult:
-    """Parse one ADIF file. Raises ADIFError if it can't be read cleanly."""
+def read_records(data: bytes):
+    """Parse one ADIF file into (header_text, records, partial), each record a
+    dict of upper-cased field names. Raises ADIFError if it can't be read
+    cleanly. Shared by the Log check and the DXCC QSLs import."""
     if len(data) > MAX_FILE:
         raise ADIFError(f"This file is larger than {MAX_FILE // (1024 * 1024)} MB. "
                         "Export a shorter date range.")
@@ -202,6 +204,12 @@ def read_adif(data: bytes) -> ReadResult:
         records, partial = b_records, b_partial
     if not records:
         raise ADIFError("No contacts found in this file (no <EOR> markers).")
+    return text[:start], records, partial
+
+
+def read_adif(data: bytes) -> ReadResult:
+    """Parse one log file into contacts. Raises ADIFError if it can't be read cleanly."""
+    _, records, partial = read_records(data)
     return ReadResult(contacts=[_contact(r) for r in records], partial=partial,
                       records=len(records))
 

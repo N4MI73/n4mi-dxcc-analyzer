@@ -152,6 +152,16 @@ function checkResult(r) {
     ${r.not_checked.length ? `<div class="muted small">Not checked: ${r.not_checked.map((c) => esc(c === 'SAT' ? 'Satellite (not listed by LoTW)' : c === 'CHALLENGE' ? 'Challenge' : c === '70CM' ? '70 cm (no matrix column)' : c)).join(' · ')}. Paper cards are never part of this check.</div>` : ''}`;
 }
 
+// DXCC QSLs file (DXA-021): one status line; the upload lives on the Import page.
+function qslLine() {
+  const q = state.qsls;
+  if (!q || !q.file) return '<div class="small muted" style="border-top:1px solid var(--line);padding-top:12px">DXCC QSLs file: none uploaded. <a href="/import#qsl-h">Upload it on the Import page</a> to add grant dates to entity reports and a second check of your matrix.</div>';
+  const c = q.check;
+  const res = !c ? 'not compared (no matrix)' : c.matches ? '<span class="up">agrees with your matrix</span>'
+    : `<span class="down">${c.differences.length} slot${c.differences.length === 1 ? '' : 's'} differ from your matrix</span>`;
+  return `<div class="small muted" style="border-top:1px solid var(--line);padding-top:12px">DXCC QSLs file uploaded ${esc(when(q.file.uploaded_at))}: ${res}. <a href="/import#qsl-h">Details</a></div>`;
+}
+
 function statusSection() {
   return `<section class="panel" aria-labelledby="as-h" style="display:flex;flex-direction:column;gap:14px">
     <div><h2 id="as-h">Check against LoTW Account Status</h2>
@@ -160,6 +170,7 @@ function statusSection() {
     <textarea id="as-box" rows="5" spellcheck="false" style="min-height:120px" placeholder="Award&#9;New LoTW QSLs&#9;LoTW QSLs in Process&#9;DXCC Credits Awarded&#9;Total&#10;Mixed *&#9;…"></textarea>
     <div style="display:flex;gap:12px;align-items:center"><button class="btn primary" id="check">Check</button><span class="small" role="status">${state.asMsg}</span></div>
     <div id="result" style="display:flex;flex-direction:column;gap:12px">${checkResult(state.check)}</div>
+    ${qslLine()}
   </section>`;
 }
 
@@ -270,6 +281,7 @@ async function loadData() {
   if (!state.draft) state.draft = { bands: prof.bands.slice(), modes: prof.modes.slice() };
   state.mwFetched = status.most_wanted_fetched_at;
   state.check = check;
+  try { state.qsls = await api('/api/dxccqsls'); } catch (e) { state.qsls = null; }
   state.noData = !!mx.no_data;
   // Settings shows the stored DX Monitor state and never waits on DX Monitor
   // itself (auto=false); a problem here must not break the rest of Settings.

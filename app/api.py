@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import adif, advisor, analysis, clublog, db, dxmon, exports, logcheck, submission
+from . import adif, advisor, analysis, clublog, db, dxccqsls, dxmon, exports, logcheck, submission
 from .categories import LABELS, MATRIX_CATEGORIES, MIXED, SAT, TRACKED, Profile
 from .marks import AWAITING, Mark, check_mark
 from .paper import PaperQSL, describe_entry, fills_in_profile, is_credited
@@ -122,6 +122,7 @@ def status(request: Request):
             check = db.latest_status_check(conn)
             _, mw_fetched = _rankings(conn)
             unknown = sorted(db.stored_dxccs(conn) - set(ref(request).by_dxcc))
+            qsls = db.get_setting(conn, "dxcc_qsls")
         finally:
             conn.close()
     except Exception as exc:          # unreadable database: report it plainly
@@ -131,7 +132,8 @@ def status(request: Request):
                          "saved_at": snap["saved_at"]} if snap else None),
            "entities_credited": sum(1 for c in credits.values() if MIXED in c),
            "most_wanted_fetched_at": mw_fetched, "last_status_check": None,
-           "reference_problems": unknown, "version": VERSION}
+           "reference_problems": unknown,
+           "dxcc_qsls_uploaded_at": qsls["uploaded_at"] if qsls else None, "version": VERSION}
     if unknown:
         out["error"] = ("Stored data has DXCC numbers the reference table doesn't know: "
                         f"{unknown}. The reference table may have been changed.")
@@ -597,6 +599,40 @@ def delete_worked(wid: int, conn=Depends(get_conn)):
     return {"deleted": wid}
 
 
+# ---------- LoTW DXCC QSLs file (DXA-021 stage 1) ----------
+
+def _dxccqsls_view(request, conn, file_credits=None):
+    meta = db.get_setting(conn, "dxcc_qsls")
+    if meta is None:
+        return {"file": None, "check": None}
+    if file_credits is None:
+        file_credits = db.dxcc_qsl_credits(conn)
+    credits, _ = db.current_credits(conn)
+    chk = None if credits is None else dxccqsls.check(file_credits, credits, ref(request))
+    return {"file": meta, "check": chk}
+
+
+@router.get("/api/dxccqsls")
+def dxccqsls_state(request: Request, conn=Depends(get_conn)):
+    """The stored DXCC QSLs file, checked against the current matrix."""
+    return _dxccqsls_view(request, conn)
+
+
+@router.post("/api/dxccqsls")
+def dxccqsls_upload(request: Request, file: UploadFile = File(...), conn=Depends(get_conn)):
+    """Store LoTW's DXCC QSLs download, replacing the last one. Validated in
+    full first; a bad file changes nothing. Never changes any credit."""
+    data = file.file.read(adif.MAX_FILE + 1)    # a plain def: parsing runs off the event loop
+    try:
+        got = dxccqsls.parse(data, ref(request))
+    except dxccqsls.DXCCQSLError as e:
+        raise HTTPException(422, str(e))
+    meta = {"uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "credits": len(got), "entities": len({c.dxcc for c in got})}
+    db.replace_dxcc_qsls(conn, got, meta)
+    return _dxccqsls_view(request, conn, got)
+
+
 # ---------- Submission advisor (D24, D64) ----------
 
 HELD_IDS = (list(TRACKED) + [SAT, "CHALLENGE", "5BDXCC"] +
@@ -1029,6 +1065,9 @@ def entity_report(request: Request, dxcc: int, conn=Depends(get_conn)):
     credits, snap, profile = ctx
     have = credits.get(e.dxcc, frozenset())
     tags = _Tags(conn, credits, profile).of(e.dxcc)
+    granted = {c.category: {"call": c.call, "qso_date": c.qso_date, "band": c.band,
+                            "modegroup": c.modegroup, "granted": c.granted}
+               for c in db.dxcc_qsl_credits(conn, e.dxcc)}
 
     # When each credit first appeared: follow the chain of imports the current
     # one was built on (each import records the import it was checked
@@ -1076,6 +1115,7 @@ def entity_report(request: Request, dxcc: int, conn=Depends(get_conn)):
         m = tags["marks"].get(c)
         return {"category": c, "label": LABELS[c], "status": st,
                 "since": since.get(c) if st == "credited" else None,
+                "credit": granted.get(c) if st == "credited" else None,
                 "mark": m, "cards": tags["cards"].get(c, [])}
 
     in_profile = list(profile.markable_categories)
@@ -1135,9 +1175,11 @@ def entity_report(request: Request, dxcc: int, conn=Depends(get_conn)):
                     "card": sum(1 for r in rows if r["cards"])},
         "slots": rows,
         "outside": [{"category": c, "label": LABELS[c], "credited": c in have,
-                     "since": since.get(c) if c in have else None} for c in outside],
+                     "since": since.get(c) if c in have else None,
+                     "credit": granted.get(c) if c in have else None} for c in outside],
         "paper_cards": cards, "history": history,
-        "dxmon": dxm, "suggestion": suggestion}
+        "dxmon": dxm, "suggestion": suggestion,
+        "dxcc_qsls": db.get_setting(conn, "dxcc_qsls")}
 
 
 # ---------- exports (follow the profile, never a page's filters) ----------

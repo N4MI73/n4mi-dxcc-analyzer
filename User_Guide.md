@@ -12,6 +12,7 @@ In the app, this guide is the **Help** page. The **Help** link at the top of eve
 - [Getting your LoTW data in (Import)](#getting-your-lotw-data-in-import)
   - [Copying the matrix from LoTW](#copying-the-matrix-from-lotw)
   - [Pasting it in](#pasting-it-in)
+  - [The DXCC QSLs file (optional)](#the-dxcc-qsls-file-optional)
 - [Missing Entities](#missing-entities)
 - [Missing Band Slots](#missing-band-slots)
 - [Full Matrix](#full-matrix)
@@ -92,6 +93,23 @@ Nothing is saved until you press Save. There are three possible outcomes:
 
 The paste itself isn't stored. Only the credits are kept, and the callsign from the paste's "Name, Callsign" line.
 
+### The DXCC QSLs file (optional)
+
+LoTW also offers a download that lists every contact ARRL has credited toward DXCC, paper cards included, with the date each credit was granted. Uploading it adds two things; it never changes a credit or a count, because the matrix stays the authority.
+
+- **Grant dates and contacts in the entity report.** Each credited slot shows when it was granted and the contact that earned it, for example *granted 2019-04-02 · 5Z4XX on 2018-11-17, 20 m DATA*.
+- **A second check of your matrix.** The Import page compares the file with your current matrix, category by category, and lists any entity where the two disagree.
+
+To get the file:
+
+1. In LoTW, open **Awards › DXCC** (your DXCC Account page).
+2. In the left menu, click **DXCC QSL Download** and save the file.
+3. On the Import page, under **DXCC QSLs file**, press **Upload the file**.
+
+Each upload replaces the last one. A file that isn't LoTW's DXCC QSLs download, or that is cut short, is refused and nothing changes. If the check lists differences, the usual reason is that one of the two is older than the other: download the file and copy the matrix on the same day. The file also counts 70 cm credits, which the matrix has no column for; they're shown for information only.
+
+![The DXCC QSLs panel on the Import page, after a file that agrees with the matrix.](images/dxcc_qsls.png)
+
 ## Missing Entities
 
 ![Missing Entities: summary tiles, what changed since the last import, the DXpeditions strip, and the never-confirmed entities grouped by continent.](images/missing_entities.png)
@@ -162,7 +180,7 @@ To see everything about one entity in one place, use the **Find an entity** box 
 The report shows:
 
 - **A summary:** slots credited out of your profile, still needed, awaiting credit, and covered by a paper card.
-- **Status in your profile:** every category with its state. A credited one shows the first import that showed the credit. That is the date the credit reached the analyzer, not the QSO date, because LoTW's matrix has no QSO dates. Awaiting and won't-submit marks show their notes. Categories outside your profile are listed underneath.
+- **Status in your profile:** every category with its state. A credited one shows when ARRL granted it and the contact that earned it, if you've uploaded the [DXCC QSLs file](#the-dxcc-qsls-file-optional). Otherwise (or for a credit newer than that file) it shows the first import that showed the credit: the date the credit reached the analyzer, not the QSO date, because LoTW's matrix has no QSO dates. Awaiting and won't-submit marks show their notes. Categories outside your profile are listed underneath.
 - **Names:** HamAlert's spelling with a **Copy** button (the one to type into DX Monitor), plus the LoTW name.
 - **DX Monitor** (when it's connected): any DXpedition on the air or coming up and whether you watch it, any Needed entry for the entity, and its place in **Suggestions**. Without DX Monitor, this panel shows only the Suggestions line.
 - **Paper cards** for the entity, and a **credit history** of which import added which credits.
@@ -365,7 +383,7 @@ For each suggestion you want to chase:
 
 1. As LoTW confirms contacts, **mark** them Awaiting credit, so the analyzer and Suggestions stop treating them as needed.
 2. Optionally run the **Account Status check** in Settings. Your marks should match LoTW's pending numbers.
-3. When you submit an application to ARRL and the credits are granted, copy the new **Award Credit Matrix** and **Import** it.
+3. When you submit an application to ARRL and the credits are granted, copy the new **Award Credit Matrix** and **Import** it. Optionally download the **DXCC QSLs file** the same day and upload it too, for grant dates and a second check.
 4. Check **Since last import**. The credited slots' marks clear by themselves, and any paper cards now fully credited clear too.
 5. If you run DX Monitor, export `no_confirms.csv` and load it there. Remove Needed entries and HamAlert triggers for anything newly credited; Suggestions will stop suggesting them.
 
@@ -394,4 +412,5 @@ For each suggestion you want to chase:
 | Every page shows a "Problem" banner | The database or the data folder isn't readable; see the README's deployment section |
 | Which version am I running? | It's beside the app's name at the top of every page |
 | A logged contact isn't in the Log check | It was made under another callsign, it has no DXCC number in the log (see **Couldn't place**), its band or mode is outside your profile, or the slot is already credited |
+| The DXCC QSLs check lists differences | The file and the matrix are from different days. Download both on the same day; the matrix is what the app counts |
 | How do I see everything about one entity? | Type its name, prefix or DXCC number in **Find an entity** at the top of any page |

@@ -80,6 +80,17 @@ CREATE TABLE IF NOT EXISTS worked_qsos (
     cleared_at           TEXT,
     cleared_by_snapshot  INTEGER
 );
+CREATE TABLE IF NOT EXISTS dxcc_qsl_credits (   -- latest DXCC QSLs file (DXA-021); replaced on upload
+    dxcc        INTEGER NOT NULL,
+    category    TEXT NOT NULL,
+    call        TEXT NOT NULL,
+    qso_date    TEXT NOT NULL,
+    band        TEXT NOT NULL,
+    modegroup   TEXT NOT NULL,
+    granted     TEXT NOT NULL,
+    application TEXT NOT NULL,
+    PRIMARY KEY (dxcc, category)
+);
 CREATE TABLE IF NOT EXISTS status_checks (
     id           INTEGER PRIMARY KEY,
     checked_at   TEXT NOT NULL,
@@ -243,11 +254,12 @@ def delete_snapshot(conn, sid):
 
 
 def stored_dxccs(conn):
-    """Every DXCC number the database refers to: credits, active marks, cards."""
+    """Every DXCC number the database refers to: credits, marks, cards, WORKED, DXCC QSLs."""
     return {r[0] for r in conn.execute(
         "SELECT dxcc FROM snapshot_credits UNION SELECT dxcc FROM pending_marks "
         "WHERE cleared_at IS NULL UNION SELECT dxcc FROM paper_qsls WHERE credited_at IS NULL "
-        "UNION SELECT dxcc FROM worked_qsos WHERE cleared_at IS NULL")}
+        "UNION SELECT dxcc FROM worked_qsos WHERE cleared_at IS NULL "
+        "UNION SELECT dxcc FROM dxcc_qsl_credits")}
 
 
 def cleared_marks(conn, sid):
@@ -386,6 +398,34 @@ def delete_worked(conn, wid):
                      (wid,)).rowcount
     conn.commit()
     return n
+
+
+# ---------- DXCC QSLs file (DXA-021) ----------
+
+def replace_dxcc_qsls(conn, credits, meta):
+    """Replace the stored file in one transaction (all or nothing)."""
+    try:
+        conn.execute("DELETE FROM dxcc_qsl_credits")
+        conn.executemany(
+            "INSERT INTO dxcc_qsl_credits (dxcc, category, call, qso_date, band, modegroup, "
+            "granted, application) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(c.dxcc, c.category, c.call, c.qso_date, c.band, c.modegroup, c.granted,
+              c.application) for c in credits])
+        conn.execute("INSERT INTO settings (key, value) VALUES ('dxcc_qsls', ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(meta),))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def dxcc_qsl_credits(conn, dxcc=None):
+    from .dxccqsls import Credit
+    q, args = "SELECT * FROM dxcc_qsl_credits", ()
+    if dxcc is not None:
+        q, args = q + " WHERE dxcc = ?", (dxcc,)
+    return [Credit(r["dxcc"], r["category"], r["call"], r["qso_date"], r["band"],
+                   r["modegroup"], r["granted"], r["application"]) for r in conn.execute(q, args)]
 
 
 # ---------- status checks and external data ----------
