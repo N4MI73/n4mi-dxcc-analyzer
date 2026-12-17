@@ -43,3 +43,10 @@ def test_shared_prefixes_are_distinct_entities(reference):
 
 def test_blank_prefix(reference):
     assert reference.lookup("SPRATLY ISLANDS", False).prefix == ""
+
+
+def test_nauru_renamed_to_naoero(reference):
+    # LoTW's matrix lists Nauru as REPUBLIC OF NAOERO (seen by Dan 2026-12-17).
+    # Same entity: the number, prefix and ADIF name (used for HamAlert) stay.
+    e = reference.lookup("REPUBLIC OF NAOERO", False)
+    assert (e.dxcc, e.prefix, e.adif_name) == (157, "C21", "NAURU")
